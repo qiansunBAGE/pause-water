@@ -5,6 +5,8 @@
 
 [简体中文](README.md) ｜ **English**
 
+### ▶ [Play it in your browser](https://qiansunbage.github.io/pause-water/)
+
 ![MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 ![no dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)
 ![single file](https://img.shields.io/badge/single--file-39KB-yellow.svg)
