@@ -2,214 +2,342 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>PAUSE — 踩水跳</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#15181c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>PAUSE — 冻水跳</title>
 <style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{margin:0;height:100%;background:#0d0f12;overflow:hidden;
-    font-family:"Consolas","Courier New",monospace;}
+    font-family:"Consolas","Courier New",ui-monospace,monospace;
+    -webkit-user-select:none;user-select:none;touch-action:none;}
   #wrap{position:fixed;inset:0;display:grid;place-items:center;}
-  canvas{image-rendering:pixelated;image-rendering:crisp-edges;
-    box-shadow:0 0 0 2px #000, 0 0 60px rgba(0,0,0,.9);}
+  #stage{position:relative;line-height:0;box-shadow:0 0 0 2px #000,0 0 60px rgba(0,0,0,.9);}
+  canvas{position:absolute;left:0;top:0;display:block;
+    image-rendering:pixelated;image-rendering:crisp-edges;}
+  #ui{position:absolute;inset:0;pointer-events:none;z-index:10;}
+
+  /* ---------- 启动菜单 ---------- */
+  #menu{position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:calc(var(--u) * 1.6);
+    background:rgba(8,11,14,.93);pointer-events:auto;
+    transition:opacity .22s ease;}
+  #menu.hide{opacity:0;pointer-events:none;}
+  #menu h1{margin:0;font-size:calc(var(--u) * 7);line-height:1.06;letter-spacing:calc(var(--u) * .35);
+    color:#eaf6ff;text-shadow:0 0 calc(var(--u) * 2) rgba(110,190,255,.55);font-weight:700;}
+  #menu .sub{margin:0;color:#8ea8b8;font-size:calc(var(--u) * 2.1);letter-spacing:.06em;}
+  #menu .pick{display:flex;gap:calc(var(--u) * 2);margin-top:calc(var(--u) * 1.2);}
+  #menu button{appearance:none;border:1.5px solid rgba(120,190,235,.5);
+    background:rgba(30,44,56,.9);color:#d8ecf8;border-radius:calc(var(--u) * 1.6);
+    padding:calc(var(--u) * 1.9) calc(var(--u) * 3.4);
+    font-family:inherit;font-size:calc(var(--u) * 2.4);cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;gap:calc(var(--u) * .7);
+    min-width:calc(var(--u) * 20);transition:transform .1s ease,border-color .15s,background .15s;}
+  #menu button .ico{font-size:calc(var(--u) * 4);line-height:1;}
+  #menu button .tag{font-size:calc(var(--u) * 1.6);color:#87a2b3;}
+  #menu button:hover,#menu button:active{border-color:#8fe3ff;background:rgba(40,62,78,.95);}
+  #menu button:active{transform:scale(.97);}
+  #menu .tip{margin-top:calc(var(--u) * 1.4);color:#5e7382;font-size:calc(var(--u) * 1.6);}
+
+  /* ---------- 触控手柄 ---------- */
+  #pad{position:absolute;inset:0;display:none;}
+  #pad.on{display:block;}
+  .btn{position:absolute;border-radius:50%;pointer-events:auto;
+    display:grid;place-items:center;color:#cfe8f7;
+    background:rgba(20,31,40,.55);border:1.5px solid rgba(130,200,240,.42);
+    box-shadow:0 0 calc(var(--u) * 2) rgba(0,0,0,.45) inset;
+    transition:background .08s,border-color .08s,transform .08s;}
+  .btn.hit{background:rgba(120,215,255,.42);border-color:#bfeaff;transform:scale(.94);}
+  .btn svg{width:52%;height:52%;fill:none;stroke:currentColor;stroke-width:2.4;
+    stroke-linecap:round;stroke-linejoin:round;}
+  #btnLeft {left:3%;  bottom:4%;  width:calc(var(--u) * 13);height:calc(var(--u) * 13);}
+  #btnRight{left:19%; bottom:4%;  width:calc(var(--u) * 13);height:calc(var(--u) * 13);}
+  #btnJump {left:11%; bottom:29%; width:calc(var(--u) * 13);height:calc(var(--u) * 13);}
+  #btnFreeze{right:4%; bottom:6%;  width:calc(var(--u) * 18);height:calc(var(--u) * 18);}
+  #btnFreeze .lbl{font-size:calc(var(--u) * 2.2);letter-spacing:.04em;line-height:1;}
+  #btnFreeze.on{border-color:#bfeaff;background:rgba(120,215,255,.34);}
+  #keyhint{position:absolute;left:0;right:0;bottom:calc(var(--u) * 1.2);text-align:center;
+    color:rgba(140,165,180,.6);font-size:calc(var(--u) * 1.7);}
+  #keyhint.off{display:none;}
+  /* 竖屏提示：横版游戏在竖屏会很小 */
+  #rotate{display:none;position:fixed;inset:0;z-index:99;background:#0d0f12;
+    place-items:center;text-align:center;color:#9fb6c6;font-size:15px;line-height:1.9;
+    padding:24px;}
+  #rotate b{display:block;font-size:26px;color:#d8ecf8;margin-bottom:10px;}
+  @media (orientation: portrait) and (max-width: 900px){ #rotate{display:grid;} }
 </style>
 </head>
 <body>
-<div id="wrap"><canvas id="cv"></canvas></div>
+<div id="rotate"><div><b>请横屏 ↻</b>把手机横过来，画面会大很多</div></div>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="ui">
+      <div id="pad">
+        <div class="btn" id="btnLeft"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></div>
+        <div class="btn" id="btnRight"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></div>
+        <div class="btn" id="btnJump"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6"/></svg></div>
+        <div class="btn" id="btnFreeze"><span class="lbl">冻结</span></div>
+      </div>
+      <div id="keyhint">A/D 移动　空格 跳　SHIFT 冻结/解除　R 重来</div>
+      <div id="menu">
+        <h1>PAUSE</h1>
+        <p class="sub">冻住水流，踩着水滴往上跳</p>
+        <div class="pick">
+          <button data-mode="pc"><span class="ico">⌨</span><span>键盘</span><span class="tag">A / D · 空格 · Shift</span></button>
+          <button data-mode="touch"><span class="ico">👆</span><span>触屏</span><span class="tag">左右 · 跳 · 冻结</span></button>
+        </div>
+        <p class="tip">随时按 M 可以重新选择操作方式</p>
+      </div>
+    </div>
+  </div>
+</div>
 <script>
 "use strict";
 // ============================================================
-//  PAUSE — 冻结水流，踩着水滴跳
-//  v2.0  高画质版：960x512 / 多层光照 / 水体质感 / 后处理
+//  PAUSE — 冻水跳
+//  v4.0  双端支持（键盘 / 触屏）+ bloom + 湿痕 + 解冻推挤 + 7 关
 // ============================================================
-const TILE = 32;
-const COLS = 30, ROWS = 16;
-const W = COLS * TILE, H = ROWS * TILE;   // 960 x 512
+var TILE = 32;
+var COLS = 30, ROWS = 16;
+var W = COLS * TILE, H = ROWS * TILE;   // 960 x 512
 
-const cv = document.getElementById("cv");
-const ctx = cv.getContext("2d");
+var cv = document.getElementById("cv");
+var ctx = cv.getContext("2d");
 cv.width = W; cv.height = H;
 
-function resize(){
-  const s = Math.min(window.innerWidth / W, window.innerHeight / H);
-  const k = Math.max(1, s >= 2 ? 2 : Math.floor(s));
-  cv.style.width = (W * k) + "px";
-  cv.style.height = (H * k) + "px";
-}
-window.addEventListener("resize", resize); resize();
+var stage = document.getElementById("stage");
+var ui = document.getElementById("ui");
+var pad = document.getElementById("pad");
+var menu = document.getElementById("menu");
+var keyhint = document.getElementById("keyhint");
 
-// ---------------- 输入 ----------------
-const keys = Object.create(null);
-addEventListener("keydown", e => {
-  const k = e.key.toLowerCase();
-  if (["arrowleft","arrowright","arrowup"," ","shift"].includes(k)) e.preventDefault();
+function fit(){
+  var s = Math.min(window.innerWidth / W, window.innerHeight / H);
+  var cw = Math.floor(W * s), ch = Math.floor(H * s);
+  stage.style.width = cw + "px";
+  stage.style.height = ch + "px";
+  cv.style.width = cw + "px";
+  cv.style.height = ch + "px";
+  stage.style.setProperty("--u", (cw / 100) + "px");
+}
+window.addEventListener("resize", fit);
+window.addEventListener("orientationchange", function(){ setTimeout(fit, 120); });
+fit();
+
+// ---------------- 输入（键盘 / 触屏统一） ----------------
+var input = { left: false, right: false, jump: false, freezeEdge: false };
+var mode = null;              // "pc" | "touch"
+
+function setMode(m){
+  mode = m;
+  menu.classList.add("hide");
+  pad.classList.toggle("on", m === "touch");
+  keyhint.classList.toggle("off", m === "touch");
+  try { localStorage.setItem("pause-mode", m); } catch(e){}
+}
+window.addEventListener("keydown", function(e){
+  var k = e.key.toLowerCase();
+  if (["arrowleft","arrowright","arrowup"," ","shift"].indexOf(k) >= 0) e.preventDefault();
+  if (k === "m"){ menu.classList.remove("hide"); pad.classList.remove("on"); keyhint.classList.add("off"); return; }
+  if (mode === null) return;
   if (!e.repeat){
-    if (k === "shift" || k === "j" || k === "k") togglePause();
+    if (k === "shift" || k === "j" || k === "k") input.freezeEdge = true;
     if (k === "r") restartLevel();
-    if (k === "enter" && state === "win") nextLevel();
+    if (k === "f") showFps = !showFps;
+    if (k === "enter"){
+      if (state === "win" && winTimer > 20) nextLevel();
+    }
   }
-  keys[k] = true;
+  if (k === "a" || k === "arrowleft") input.left = true;
+  if (k === "d" || k === "arrowright") input.right = true;
+  if (k === "w" || k === "arrowup" || k === " ") input.jump = true;
 });
-addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
-addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
-const K = {
-  left : () => keys["a"] || keys["arrowleft"],
-  right: () => keys["d"] || keys["arrowright"],
-  jump : () => keys["w"] || keys["arrowup"] || keys[" "],
-};
+window.addEventListener("keyup", function(e){
+  var k = e.key.toLowerCase();
+  if (k === "a" || k === "arrowleft") input.left = false;
+  if (k === "d" || k === "arrowright") input.right = false;
+  if (k === "w" || k === "arrowup" || k === " ") input.jump = false;
+});
+window.addEventListener("blur", function(){ input.left = input.right = input.jump = false; });
+
+// 触屏按钮：按下/抬起分别绑定，支持多点
+function bindHold(el, on, off){
+  function down(e){ e.preventDefault(); el.classList.add("hit"); on(); }
+  function up(e){ if (e) e.preventDefault(); el.classList.remove("hit"); off(); }
+  el.addEventListener("pointerdown", down);
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", up);
+  el.addEventListener("pointerleave", up);
+  el.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+}
+bindHold(document.getElementById("btnLeft"),  function(){ input.left = true; },  function(){ input.left = false; });
+bindHold(document.getElementById("btnRight"), function(){ input.right = true; }, function(){ input.right = false; });
+bindHold(document.getElementById("btnJump"),  function(){ input.jump = true; },  function(){ input.jump = false; });
+
+var freezeBtn = document.getElementById("btnFreeze");
+bindHold(freezeBtn, function(){ input.freezeEdge = true; }, function(){});
+
+Array.prototype.forEach.call(menu.querySelectorAll("button"), function(b){
+  b.addEventListener("click", function(){ setMode(b.getAttribute("data-mode")); });
+});
 
 // ---------------- 音效 ----------------
-let AC = null;
+var AC = null;
 function beep(freq, dur, type, gain){
   try{
     if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
-    const o = AC.createOscillator(), g = AC.createGain();
+    var o = AC.createOscillator(), g = AC.createGain();
     o.type = type || "square"; o.frequency.value = freq;
     g.gain.value = gain == null ? 0.05 : gain;
     o.connect(g); g.connect(AC.destination);
-    const t = AC.currentTime;
+    var t = AC.currentTime;
     g.gain.setValueAtTime(g.gain.value, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.start(t); o.stop(t + dur);
   }catch(e){}
 }
 
-// ---------------- 关卡数据（960x512 世界） ----------------
-const LEVELS = [
+// ---------------- 关卡数据（30 x 16，用 | 分行） ----------------
+var BLANK = "..............................";
+function grid(str){ return str.split("|").filter(function(r){ return r.length > 0; }); }
+
+var LEVELS = [
   {
-    name: "1 — 第一滴",
-    tiles: [
-      "..............................",
-      "..............................",
-      "..............................",
-      "..............................",
-      "..............................",
-      "..........................####",
-      "..........................####",
-      "..............................",
-      "..............................",
-      "..............................",
-      "..............................",
-      "..............................",
-      "..............................",
-      "..............................",
-      "##############################",
-      "##############################",
-    ],
+    name: "1 — 第一滴", subtitle: "First Drop",
+    tiles: grid(BLANK+"|"+BLANK+"|"+BLANK+"|"+BLANK+"|"+BLANK+
+      "|..........................####|..........................####|"+
+      BLANK+"|"+BLANK+"|"+BLANK+"|"+BLANK+"|"+BLANK+"|"+BLANK+"|"+BLANK+
+      "|##############################|##############################"),
     emitters: [{ x: 860, y: 80, angle: 195, speed: 7.2, rate: 2 }],
     flag: { x: 880, y: 184 },
-    hint: "按一下 SHIFT 冻结水流，再按一下解除",
+    hint: "按一下 SHIFT 冻结水流，再按一下解除"
   },
   {
-    name: "2 — 阶梯",
-    tiles: [
-      "..............................",
-      "..............................",
-      "..............................",
-      "..............................",
-      "....................######....",
-      "....................######....",
-      "..............................",
-      "..............................",
-      ".............####.............",
-      ".............####.............",
-      "..............................",
-      "..............................",
-      "..............................",
-      "..............................",
-      "#######......#######.....#####",
-      "#######......#######.....#####",
-    ],
-    emitters: [
-      { x: 500, y: 60, angle: 200, speed: 6.4, rate: 3 },
-      { x: 120, y: 300, angle: 300, speed: 5.2, rate: 4 },
-    ],
-    flag: { x: 744, y: 184 },
-    hint: "两处喷口：先把上面的水冻住当踏板",
+    name: "2 — 阶梯", subtitle: "Staircase",
+    tiles: grid(BLANK+"|"+BLANK+"|"+BLANK+"|"+BLANK+
+      "|....................######....|....................######....|"+
+      BLANK+"|"+BLANK+"|.............####.............|.............####.............|"+
+      BLANK+"|"+BLANK+"|"+BLANK+"|"+BLANK+
+      "|#######......#######.....#####|#######......#######.....#####"),
+    emitters: [{ x: 500, y: 60, angle: 200, speed: 6.4, rate: 3 },
+               { x: 120, y: 300, angle: 300, speed: 5.2, rate: 4 }],
+    flag: { x: 744, y: 100 },
+    hint: "两处喷口：先把上面的水冻住当踏板"
   },
   {
-    name: "3 — 逆流",
-    tiles: [
-      "..............................",
-      "..............................",
-      "........................######",
-      "........................######",
-      "..............................",
-      "....................###.......",
-      "....................###.......",
-      "..............................",
-      ".............###..............",
-      ".............###..............",
-      "..............................",
-      "..............................",
-      "..............................",
-      "........###...................",
-      "####....###.............######",
-      "####....###.............######",
-    ],
-    emitters: [
-      { x: 600, y: 400, angle: 250, speed: 8.4, rate: 2 },
-      { x: 920, y: 240, angle: 190, speed: 6.0, rate: 3 },
-    ],
-    flag: { x: 880, y: 104 },
-    hint: "别急着按，等水流到合适高度再冻",
+    name: "3 — 逆流", subtitle: "Upstream",
+    tiles: grid(BLANK+"|"+BLANK+
+      "|........................######|........................######|"+BLANK+
+      "|....................###.......|....................###.......|"+BLANK+
+      "|.............###..............|.............###..............|"+
+      BLANK+"|"+BLANK+"|"+BLANK+
+      "|........###...................|####....###.............######|####....###.............######"),
+    emitters: [{ x: 600, y: 400, angle: 250, speed: 8.4, rate: 2 },
+               { x: 920, y: 240, angle: 190, speed: 6.0, rate: 3 }],
+    flag: { x: 880, y: 50 },
+    hint: "别急着按，等水流到合适高度再冻"
   },
+  {
+    name: "4 — 双流", subtitle: "Crossfire",
+    tiles: [
+      BLANK, BLANK,
+      "........................######", "........................######",
+      BLANK, BLANK, BLANK, BLANK, BLANK, BLANK, BLANK, BLANK, BLANK, BLANK, BLANK,
+      "#######..............#########"
+    ],
+    emitters: [{ x: 150, y: 250, angle: 330, speed: 7.4, rate: 2 },
+               { x: 810, y: 250, angle: 210, speed: 7.4, rate: 2 }],
+    flag: { x: 880, y: 88 },
+    hint: "两股水在空中交叉 —— 冻住哪一段就看你"
+  },
+  {
+    name: "5 — 长跳", subtitle: "The Long Jump",
+    tiles: grid(BLANK+"|"+BLANK+"|"+BLANK+"|"+BLANK+"|"+BLANK+"|"+BLANK+"|"+BLANK+"|"+BLANK+"|"+BLANK+"|"+BLANK+
+      "|.................#####........|.................#####........|"+BLANK+"|"+BLANK+
+      "|###....................#######|###....................#######"),
+    emitters: [{ x: 60, y: 440, angle: 318, speed: 11.5, rate: 2 },
+               { x: 900, y: 180, angle: 205, speed: 6.6, rate: 3 }],
+    flag: { x: 848, y: 430 },
+    hint: "跨度太大，只能踩在水上过去"
+  },
+  {
+    name: "6 — 竖井", subtitle: "The Shaft",
+    tiles: grid(BLANK+"|"+BLANK+
+      "|........................######|........................######|"+BLANK+"|"+BLANK+"|"+BLANK+
+      "|#############.................|#############.................|"+
+      BLANK+"|"+BLANK+"|"+BLANK+"|"+BLANK+"|"+BLANK+
+      "|########..............########|########..............########"),
+    emitters: [{ x: 450, y: 468, angle: 268, speed: 13.0, rate: 2 },
+               { x: 700, y: 150, angle: 195, speed: 6.2, rate: 3 }],
+    flag: { x: 880, y: 88 },
+    hint: "向上喷的水柱，冻住它就是一架梯子"
+  },
+  {
+    name: "7 — 终点", subtitle: "Home",
+    tiles: grid(BLANK+"|"+BLANK+"|"+BLANK+"|"+BLANK+"|"+BLANK+
+      "|...................######.....|...................######.....|"+BLANK+
+      "|.......######.................|.......######.................|"+BLANK+
+      "|.................####.........|.................####.........|"+BLANK+
+      "|####.........####.........####|####.........####.........####"),
+    emitters: [{ x: 200, y: 420, angle: 330, speed: 8.0, rate: 2 },
+               { x: 620, y: 300, angle: 200, speed: 7.0, rate: 3 },
+               { x: 900, y: 420, angle: 195, speed: 7.6, rate: 2 }],
+    flag: { x: 690, y: 184 },
+    hint: "最后一段：三处喷口，随便你用哪个"
+  }
 ];
 
-let levelIndex = 0;
-let level, grid, gridW, gridH, emitters, flag;
-let state = "play";
-let winTimer = 0;
+var levelIndex = 0;
+var level, gridArr, gridW, gridH, emitters, flag;
+var state = "play";
+var winTimer = 0;
+var showFps = false;
 
-// ---------------- 物理常量（按 2x 缩放） ----------------
-const GRAV = 0.84;
-const MAXFALL = 15;
-const DROP_GRAV = 0.32;
-const DROP_MAXV = 12;
+// ---------------- 物理 ----------------
+var GRAV = 0.84;
+var MAXFALL = 15;
+var DROP_GRAV = 0.32;
+var DROP_MAXV = 12;
 
-const player = {
-  x: 60, y: 380, w: 26, h: 38,
-  vx: 0, vy: 0, grounded: false, facing: 1,
-  coyote: 0, jumpBuf: 0, squash: 0, walkT: 0,
-};
+var player = { x: 60, y: 380, w: 26, h: 38, vx: 0, vy: 0, grounded: false, facing: 1, coyote: 0, jumpBuf: 0, squash: 0, walkT: 0 };
 
-let drops = [];
-let splashes = [];
-let solids = [];
-let frozen = false;
-let shake = 0;
-let tick = 0;
-let freezeFlash = 0;
+var drops = [];
+var splashes = [];
+var wetSpots = [];
+var solids = [];
+var frozen = false;
+var shake = 0;
+var tick = 0;
+var freezeFlash = 0;
 
-// ---------------- 静态层预渲染（瓷砖墙 / 平台） ----------------
-const bgCanvas = document.createElement("canvas");
+// ---------------- 静态层预渲染 ----------------
+var bgCanvas = document.createElement("canvas");
 bgCanvas.width = W; bgCanvas.height = H;
-const bgx = bgCanvas.getContext("2d");
+var bgx = bgCanvas.getContext("2d");
 
-function rnd(seed){ // 确定性伪随机，保证每次渲染一致
-  let s = seed % 2147483647;
+function rnd(seed){
+  var s = seed % 2147483647;
   if (s <= 0) s += 2147483646;
-  return () => (s = s * 16807 % 2147483647) / 2147483647;
+  return function(){ s = s * 16807 % 2147483647; return s / 2147483647; };
 }
 
 function paintBackground(){
-  const g = bgx;
-  // 底色
+  var g = bgx;
   g.fillStyle = "#262b31"; g.fillRect(0, 0, W, H);
-  // 墙面砖块（64x64 大砖，带明暗差）
-  const r = rnd(1337);
-  for (let y = 0; y < H; y += 64){
-    for (let x = 0; x < W; x += 64){
-      const v = r();
-      const c = 0x2b + Math.floor(v * 10);
+  var r = rnd(1337);
+  for (var y = 0; y < H; y += 64){
+    for (var x = 0; x < W; x += 64){
+      var v = r();
+      var c = 0x2b + Math.floor(v * 10);
       g.fillStyle = "rgb(" + c + "," + (c + 4) + "," + (c + 9) + ")";
       g.fillRect(x, y, 64, 64);
-      // 砖块左上高光
       g.fillStyle = "rgba(255,255,255,0.022)";
       g.fillRect(x + 1, y + 1, 62, 2);
       g.fillRect(x + 1, y + 1, 2, 62);
-      // 砖缝
       g.fillStyle = "rgba(8,10,13,0.55)";
       g.fillRect(x, y + 62, 64, 2);
       g.fillRect(x + 62, y, 2, 64);
-      // 细微污渍
       if (v > 0.72){
         g.fillStyle = "rgba(0,0,0,0.06)";
         g.beginPath();
@@ -218,41 +346,34 @@ function paintBackground(){
       }
     }
   }
-  // 顶部环境压暗
-  const topGrad = g.createLinearGradient(0, 0, 0, H * 0.55);
+  var topGrad = g.createLinearGradient(0, 0, 0, H * 0.55);
   topGrad.addColorStop(0, "rgba(0,0,0,0.22)");
   topGrad.addColorStop(1, "rgba(0,0,0,0)");
   g.fillStyle = topGrad; g.fillRect(0, 0, W, H);
-  // 顶部一盏冷光
-  const lamp = g.createRadialGradient(W * 0.5, -40, 20, W * 0.5, -40, W * 0.62);
+  var lamp = g.createRadialGradient(W * 0.5, -40, 20, W * 0.5, -40, W * 0.62);
   lamp.addColorStop(0, "rgba(150,190,220,0.16)");
   lamp.addColorStop(1, "rgba(150,190,220,0)");
   g.fillStyle = lamp; g.fillRect(0, 0, W, H);
 }
 
 function paintTiles(){
-  const g = bgx;
-  for (let ty = 0; ty < gridH; ty++){
-    for (let tx = 0; tx < gridW; tx++){
-      if (!grid[ty][tx]) continue;
-      const x = tx * TILE, y = ty * TILE;
-      // 主体
-      const body = g.createLinearGradient(x, y, x, y + TILE);
+  var g = bgx;
+  for (var ty = 0; ty < gridH; ty++){
+    for (var tx = 0; tx < gridW; tx++){
+      if (!gridArr[ty][tx]) continue;
+      var x = tx * TILE, y = ty * TILE;
+      var body = g.createLinearGradient(x, y, x, y + TILE);
       body.addColorStop(0, "#e6e1d4");
       body.addColorStop(0.45, "#dcd6c8");
       body.addColorStop(1, "#c7c1b2");
       g.fillStyle = body; g.fillRect(x, y, TILE, TILE);
-      // 顶面高光
       g.fillStyle = "#f6f2e7"; g.fillRect(x, y, TILE, 3);
-      // 底部阴影
       g.fillStyle = "rgba(120,113,99,0.30)"; g.fillRect(x, y + TILE - 3, TILE, 3);
-      // 大瓷砖：每 2x2 个 tile 合成一块 64px 砖，只在偶数边界画缝
       g.fillStyle = "rgba(140,133,118,0.55)";
       if (tx % 2 === 0) g.fillRect(x, y, 1, TILE);
       if (ty % 2 === 0) g.fillRect(x, y, TILE, 1);
-      // 噪点质感
-      const rr = rnd(tx * 7919 + ty * 104729);
-      for (let i = 0; i < 10; i++){
+      var rr = rnd(tx * 7919 + ty * 104729);
+      for (var i = 0; i < 10; i++){
         g.fillStyle = rr() > 0.5 ? "rgba(255,255,255,0.10)" : "rgba(120,110,95,0.10)";
         g.fillRect(x + 2 + rr() * (TILE - 4), y + 2 + rr() * (TILE - 4), 2, 2);
       }
@@ -262,19 +383,21 @@ function paintTiles(){
 
 // ---------------- 关卡解析 ----------------
 function parseLevel(idx){
-  const L = LEVELS[idx];
+  var L = LEVELS[idx];
   level = L;
-  gridW = L.tiles[0].length;
-  gridH = L.tiles.length;
-  grid = L.tiles.map(row => row.split("").map(c => c === "#" ? 1 : 0));
-  emitters = L.emitters.map(e => ({ ...e, t: 0 }));
+  gridArr = L.tiles.map(function(row){ return row.split("").map(function(c){ return c === "#" ? 1 : 0; }); });
+  gridW = gridArr[0].length;
+  gridH = gridArr.length;
+  emitters = L.emitters.map(function(e){ var o = {}; for (var k in e) o[k] = e[k]; o.t = 0; return o; });
   flag = { x: L.flag.x, y: L.flag.y };
-  drops = []; splashes = []; solids = [];
-  frozen = false; state = "play"; winTimer = 0; freezeFlash = 0;
+  drops = []; splashes = []; wetSpots = []; solids = [];
+  frozen = false; state = "play"; winTimer = 0; freezeFlash = 0; shake = 0;
   player.x = 60; player.y = 360; player.vx = 0; player.vy = 0; player.grounded = false;
-  for (let tx = 1; tx < gridW - 1; tx++){
+  for (var tx = 1; tx < gridW - 1; tx++){
     if (isSolidTile(tx, gridH - 1)){
-      player.x = tx * TILE + 6; player.y = (gridH - 2) * TILE - player.h; break;
+      player.x = tx * TILE + 6;
+      player.y = (gridH - 2) * TILE - player.h;
+      break;
     }
   }
   paintBackground();
@@ -284,34 +407,38 @@ function parseLevel(idx){
 function isSolidTile(tx, ty){
   if (tx < 0 || tx >= gridW) return true;
   if (ty < 0 || ty >= gridH) return false;
-  return grid[ty][tx] === 1;
+  return gridArr[ty][tx] === 1;
 }
 
-let STATIC_SOLIDS = [];
+var STATIC_SOLIDS = [];
 function rebuildStatic(){
   STATIC_SOLIDS = [];
-  for (let ty = 0; ty < gridH; ty++)
-    for (let tx = 0; tx < gridW; tx++)
-      if (grid[ty][tx]) STATIC_SOLIDS.push({ x: tx*TILE, y: ty*TILE, w: TILE, h: TILE });
+  for (var ty = 0; ty < gridH; ty++)
+    for (var tx = 0; tx < gridW; tx++)
+      if (gridArr[ty][tx]) STATIC_SOLIDS.push({ x: tx*TILE, y: ty*TILE, w: TILE, h: TILE });
 }
 function allSolids(){ return STATIC_SOLIDS.concat(solids); }
 function hits(box){
-  for (const s of allSolids()){
+  for (var i = 0; i < STATIC_SOLIDS.length; i++){
+    var s = STATIC_SOLIDS[i];
     if (box.x < s.x + s.w && box.x + box.w > s.x && box.y < s.y + s.h && box.y + box.h > s.y) return s;
+  }
+  for (var j = 0; j < solids.length; j++){
+    var t = solids[j];
+    if (box.x < t.x + t.w && box.x + box.w > t.x && box.y < t.y + t.h && box.y + box.h > t.y) return t;
   }
   return null;
 }
 
 // ---------------- 水滴 ----------------
 function spawnDrop(e){
-  const a = e.angle * Math.PI / 180;
+  var a = e.angle * Math.PI / 180;
   drops.push({
     x: e.x, y: e.y,
     vx: Math.cos(a) * e.speed,
     vy: Math.sin(a) * e.speed,
-    r: 8.2 + Math.random() * 1.6,
-    life: 0, fz: false, box: null,
-    seed: Math.random() * 6.28,
+    r: 7.6 + Math.random() * 1.8,
+    life: 0, fz: false, box: null
   });
 }
 
@@ -320,27 +447,58 @@ function togglePause(){
   if (state !== "play") return;
   if (!frozen){
     frozen = true;
-    for (const d of drops){
+    for (var i = 0; i < drops.length; i++){
+      var d = drops[i];
       if (d.fz) continue;
       d.vx = 0; d.vy = 0; d.fz = true;
-      const s = d.r * 1.15;
-      const box = { x: d.x - s, y: d.y - s, w: s*2, h: s*2, drop: d };
+      var s = d.r * 1.15;
+      var box = { x: d.x - s, y: d.y - s, w: s*2, h: s*2, drop: d };
       solids.push(box); d.box = box;
     }
     freezeFlash = 1; shake = 3.2;
-    beep(880, .09, "square", .05); setTimeout(() => beep(1320, .06, "sine", .03), 40);
+    beep(880, .09, "square", .05);
+    setTimeout(function(){ beep(1320, .06, "sine", .03); }, 40);
   } else {
     frozen = false;
-    for (const d of drops){
-      if (!d.fz) continue;
-      d.fz = false;
-      if (d.box){ const i = solids.indexOf(d.box); if (i >= 0) solids.splice(i, 1); d.box = null; }
+    for (var k = 0; k < drops.length; k++){
+      var q = drops[k];
+      if (!q.fz) continue;
+      q.fz = false;
+      if (q.box){
+        var idx = solids.indexOf(q.box);
+        if (idx >= 0) solids.splice(idx, 1);
+        q.box = null;
+      }
     }
-    let guard = 0;
+    // 卡在冻结块里就顶出来
+    var guard = 0;
     while (hits(player) && guard++ < 60){ player.y -= 1; player.vy = 0; }
+
+    // 解冻瞬间挤在身上的水给一记推力
+    var cx = player.x + player.w / 2, cy = player.y + player.h / 2;
+    var pushX = 0, pushUp = 0;
+    for (var m = 0; m < drops.length; m++){
+      var dd = drops[m];
+      var dx = cx - dd.x, dy = cy - dd.y;
+      var dist = Math.sqrt(dx*dx + dy*dy);
+      var R = dd.r * 2.8;
+      if (dist > 0.01 && dist < R){
+        var f = 1 - dist / R;
+        pushX += (dx / dist) * f * 3.6;
+        if (f * 3.2 > pushUp) pushUp = f * 3.2;
+      }
+    }
+    if (pushX !== 0 || pushUp !== 0){
+      player.vx = Math.max(-7, Math.min(7, player.vx + pushX));
+      player.vy = Math.min(player.vy, -pushUp);
+      player.grounded = false;
+      if (pushUp > 1) shake = Math.max(shake, 2.2);
+      beep(220, .12, "sine", .035);
+    }
     beep(300, .08, "sine", .04);
-    shake = 1.6;
+    shake = Math.max(shake, 1.6);
   }
+  if (freezeBtn) freezeBtn.classList.toggle("on", frozen);
 }
 
 // ---------------- 更新 ----------------
@@ -349,15 +507,18 @@ function update(){
   if (shake > 0.05) shake *= 0.86; else shake = 0;
   if (freezeFlash > 0.001) freezeFlash *= 0.90; else freezeFlash = 0;
 
+  if (input.freezeEdge){ input.freezeEdge = false; togglePause(); }
+
   if (!frozen){
-    for (const e of emitters){
-      e.t++;
-      if (e.t >= e.rate){ e.t = 0; spawnDrop(e); }
+    for (var e = 0; e < emitters.length; e++){
+      var em = emitters[e];
+      em.t++;
+      if (em.t >= em.rate){ em.t = 0; spawnDrop(em); }
     }
   }
 
-  for (let i = drops.length - 1; i >= 0; i--){
-    const d = drops[i];
+  for (var i = drops.length - 1; i >= 0; i--){
+    var d = drops[i];
     d.life++;
     if (d.fz) continue;
     d.vy += DROP_GRAV;
@@ -365,10 +526,13 @@ function update(){
     d.vx *= 0.9985;
     d.x += d.vx; d.y += d.vy;
 
-    const ty = Math.floor(d.y / TILE), tx = Math.floor(d.x / TILE);
+    var ty = Math.floor(d.y / TILE), tx = Math.floor(d.x / TILE);
     if (isSolidTile(tx, ty) || d.y > H + 20){
-      splashes.push({ x: d.x, y: Math.min(d.y, ty*TILE), vx: (Math.random()-.5)*3.4, vy: -Math.random()*3, life: 26, max: 26 });
-      for (let k = 0; k < 3; k++)
+      var gy = Math.min(d.y, ty * TILE);
+      wetSpots.push({ x: d.x, y: gy, life: 90, max: 90, w: d.r * 2.4 });
+      if (wetSpots.length > 44) wetSpots.shift();
+      splashes.push({ x: d.x, y: gy, vx: (Math.random()-.5)*3.4, vy: -Math.random()*3, life: 26, max: 26 });
+      for (var s2 = 0; s2 < 3; s2++)
         splashes.push({ x: d.x + (Math.random()-.5)*8, y: d.y, vx: (Math.random()-.5)*5, vy: -Math.random()*3.6, life: 18, max: 18 });
       drops.splice(i, 1); continue;
     }
@@ -376,25 +540,31 @@ function update(){
   }
 
   if (solids.length > 300){
-    const extra = solids.splice(0, solids.length - 300);
-    for (const b of extra){ if (b.drop){ b.drop.fz = false; b.drop.box = null; } }
+    var extra = solids.splice(0, solids.length - 300);
+    for (var b = 0; b < extra.length; b++){
+      if (extra[b].drop){ extra[b].drop.fz = false; extra[b].drop.box = null; }
+    }
   }
 
-  for (let i = splashes.length - 1; i >= 0; i--){
-    const s = splashes[i];
-    s.vy += 0.42; s.x += s.vx; s.y += s.vy; s.life--;
-    if (s.life <= 0) splashes.splice(i, 1);
+  for (var p1 = splashes.length - 1; p1 >= 0; p1--){
+    var sp = splashes[p1];
+    sp.vy += 0.42; sp.x += sp.vx; sp.y += sp.vy; sp.life--;
+    if (sp.life <= 0) splashes.splice(p1, 1);
+  }
+  for (var w1 = wetSpots.length - 1; w1 >= 0; w1--){
+    wetSpots[w1].life--;
+    if (wetSpots[w1].life <= 0) wetSpots.splice(w1, 1);
   }
 
   // ---- 玩家 ----
-  const acc = 1.1, maxv = 4.3;
-  if (K.left())  { player.vx -= acc; player.facing = -1; }
-  if (K.right()) { player.vx += acc; player.facing = 1;  }
-  if (!K.left() && !K.right()) player.vx *= 0.76;
+  var acc = 1.1, maxv = 4.3;
+  if (input.left)  { player.vx -= acc; player.facing = -1; }
+  if (input.right) { player.vx += acc; player.facing = 1;  }
+  if (!input.left && !input.right) player.vx *= 0.76;
   player.vx = Math.max(-maxv, Math.min(maxv, player.vx));
   if (Math.abs(player.vx) > 0.4 && player.grounded) player.walkT += Math.abs(player.vx) * 0.09;
 
-  if (K.jump()) player.jumpBuf = 8; else player.jumpBuf = Math.max(0, player.jumpBuf - 1);
+  if (input.jump) player.jumpBuf = 8; else player.jumpBuf = Math.max(0, player.jumpBuf - 1);
   if (player.grounded) player.coyote = 7; else player.coyote = Math.max(0, player.coyote - 1);
 
   if (player.jumpBuf > 0 && player.coyote > 0){
@@ -402,25 +572,25 @@ function update(){
     player.jumpBuf = 0; player.coyote = 0;
     beep(520, .08, "triangle", .04);
   }
-  if (!K.jump() && player.vy < -4.5) player.vy = -4.5;
+  if (!input.jump && player.vy < -4.5) player.vy = -4.5;
 
   player.vy += GRAV;
   if (player.vy > MAXFALL) player.vy = MAXFALL;
 
   player.x += player.vx;
-  let s = hits(player);
-  if (s){
-    if (player.vx > 0) player.x = s.x - player.w - 0.01;
-    else if (player.vx < 0) player.x = s.x + s.w + 0.01;
+  var hs = hits(player);
+  if (hs){
+    if (player.vx > 0) player.x = hs.x - player.w - 0.01;
+    else if (player.vx < 0) player.x = hs.x + hs.w + 0.01;
     player.vx = 0;
   }
   player.y += player.vy;
-  s = hits(player);
-  if (s){
+  hs = hits(player);
+  if (hs){
     if (player.vy > 0){
-      if (player.vy > 6) { player.squash = Math.min(1, player.vy / 18); shake = Math.max(shake, 1.2); }
-      player.y = s.y - player.h - 0.01; player.grounded = true;
-    } else player.y = s.y + s.h + 0.01;
+      if (player.vy > 6){ player.squash = Math.min(1, player.vy / 18); shake = Math.max(shake, 1.2); }
+      player.y = hs.y - player.h - 0.01; player.grounded = true;
+    } else player.y = hs.y + hs.h + 0.01;
     player.vy = 0;
   } else player.grounded = false;
 
@@ -429,36 +599,36 @@ function update(){
 
   // ---- 终点 ----
   if (state === "play"){
-    if (Math.abs(player.x + player.w/2 - flag.x) < 34 && Math.abs(player.y + player.h/2 - flag.y) < 56){
+    if (Math.abs(player.x + player.w/2 - flag.x) < 36 && Math.abs(player.y + player.h/2 - flag.y) < 62){
       state = "win"; winTimer = 0;
       beep(660, .12, "square", .06);
-      setTimeout(() => beep(990, .2, "square", .06), 120);
+      setTimeout(function(){ beep(990, .2, "square", .06); }, 120);
     }
-  } else winTimer++;
+  } else {
+    winTimer++;
+    if (winTimer > 130) nextLevel();
+  }
 }
 
-// ---------------- 绘制 ----------------
+// ---------------- 绘制：喷口 / 旗 ----------------
 function drawEmitters(){
-  for (const e of emitters){
-    const a = e.angle * Math.PI / 180;
+  for (var i = 0; i < emitters.length; i++){
+    var e = emitters[i];
+    var a = e.angle * Math.PI / 180;
     ctx.save();
     ctx.translate(e.x, e.y); ctx.rotate(a);
-    // 管身
-    const grd = ctx.createLinearGradient(0, -9, 0, 9);
+    var grd = ctx.createLinearGradient(0, -9, 0, 9);
     grd.addColorStop(0, "#a8b0b8"); grd.addColorStop(0.5, "#868e96"); grd.addColorStop(1, "#5e666e");
     ctx.fillStyle = grd;
     ctx.beginPath(); ctx.roundRect(-10, -10, 22, 20, 4); ctx.fill();
-    // 口部
     ctx.fillStyle = "#4c545c";
     ctx.beginPath(); ctx.roundRect(4, -7, 9, 14, 3); ctx.fill();
-    // 高光
     ctx.fillStyle = "rgba(255,255,255,0.35)";
     ctx.fillRect(-8, -8, 16, 2);
     ctx.restore();
-    // 喷口水雾
     if (!frozen){
-      const pulse = 0.5 + 0.5 * Math.sin(tick * 0.15 + e.x);
-      const fog = ctx.createRadialGradient(e.x, e.y, 2, e.x, e.y, 26 + pulse * 6);
+      var pulse = 0.5 + 0.5 * Math.sin(tick * 0.15 + e.x);
+      var fog = ctx.createRadialGradient(e.x, e.y, 2, e.x, e.y, 26 + pulse * 6);
       fog.addColorStop(0, "rgba(140,200,240,0.22)");
       fog.addColorStop(1, "rgba(140,200,240,0)");
       ctx.fillStyle = fog;
@@ -468,139 +638,160 @@ function drawEmitters(){
 }
 
 function drawFlag(){
-  const x = flag.x, y = flag.y;
-  // 杆
-  const g = ctx.createLinearGradient(x - 2, 0, x + 2, 0);
+  var x = flag.x, y = flag.y;
+  var g = ctx.createLinearGradient(x - 2, 0, x + 2, 0);
   g.addColorStop(0, "#e9eef2"); g.addColorStop(1, "#9aa4ac");
   ctx.fillStyle = g;
   ctx.fillRect(x - 2, y - 28, 4, 52);
-  // 旗面（带波浪）
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(x + 2, y - 28);
-  for (let i = 0; i <= 10; i++){
-    const t = i / 10;
+  for (var i = 0; i <= 10; i++){
+    var t = i / 10;
     ctx.lineTo(x + 2 + t * 34, y - 28 + Math.sin(t * 5 + tick * 0.12) * 3 + t * 2);
   }
-  for (let i = 10; i >= 0; i--){
-    const t = i / 10;
-    ctx.lineTo(x + 2 + t * 30, y - 6 + Math.sin(t * 5 + tick * 0.12 + 0.6) * 3 + t * 1);
+  for (var j = 10; j >= 0; j--){
+    var t2 = j / 10;
+    ctx.lineTo(x + 2 + t2 * 30, y - 6 + Math.sin(t2 * 5 + tick * 0.12 + 0.6) * 3 + t2 * 1);
   }
   ctx.closePath();
-  const fg = ctx.createLinearGradient(x, y - 28, x + 34, y - 6);
+  var fg = ctx.createLinearGradient(x, y - 28, x + 34, y - 6);
   fg.addColorStop(0, "#f2603f"); fg.addColorStop(1, "#c22f1c");
   ctx.fillStyle = fg; ctx.fill();
   ctx.restore();
-  // 杆顶球
   ctx.fillStyle = "#f2f5f7";
   ctx.beginPath(); ctx.arc(x, y - 30, 3.2, 0, 7); ctx.fill();
 }
 
+// ---------------- 绘制：水（metaball + bloom） ----------------
+var waterCv = document.createElement("canvas");
+waterCv.width = W; waterCv.height = H;
+var waterCtx = waterCv.getContext("2d");
+
+var bloomCv = document.createElement("canvas");
+bloomCv.width = W >> 1; bloomCv.height = H >> 1;
+var bloomCtx = bloomCv.getContext("2d");
+
+var FIELD = 1.80;
+var CORE = 0.56;
+
+function drawWetSpots(){
+  for (var i = 0; i < wetSpots.length; i++){
+    var w = wetSpots[i];
+    var t = w.life / w.max;
+    ctx.globalAlpha = t * 0.30;
+    var g = ctx.createRadialGradient(w.x, w.y, 0, w.x, w.y, w.w);
+    g.addColorStop(0, frozen ? "rgba(190,235,255,0.9)" : "rgba(120,190,240,0.8)");
+    g.addColorStop(1, "rgba(120,190,240,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(w.x, w.y, w.w, w.w * 0.34, 0, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawSplashes(){
-  for (const s of splashes){
-    const t = s.life / s.max;
+  for (var i = 0; i < splashes.length; i++){
+    var s = splashes[i];
+    var t = s.life / s.max;
     ctx.globalAlpha = t * 0.9;
     ctx.fillStyle = "#a9d6f2";
-    const sz = 2 + t * 3;
+    var sz = 2 + t * 3;
     ctx.fillRect(s.x - sz/2, s.y - sz/2, sz, sz);
   }
   ctx.globalAlpha = 1;
 }
 
-// ---------------- 水合并渲染（GPU 势场 metaball） ----------------
-// 每颗水滴画一张"径向 alpha 场"，用 lighter 叠加让相邻场强相加，
-// 重叠处 alpha 饱和成实心、单颗边缘自然衰减 —— 得到连续水流且零 CPU 循环。
-const waterCv = document.createElement("canvas");
-waterCv.width = W; waterCv.height = H;
-const waterCtx = waterCv.getContext("2d");
-
-const FIELD = 1.80;      // 势场半径系数：越大水越"粘"
-const CORE = 0.56;       // 核心实心区占比
-
 function drawWater(){
-  if (!drops.length){ drawSplashes(); return; }
+  if (drops.length){ 
+    waterCtx.setTransform(1, 0, 0, 1, 0, 0);
+    waterCtx.globalCompositeOperation = "source-over";
+    waterCtx.clearRect(0, 0, W, H);
 
-  waterCtx.setTransform(1, 0, 0, 1, 0, 0);
-  waterCtx.globalCompositeOperation = "source-over";
-  waterCtx.clearRect(0, 0, W, H);
+    // 1) 势场叠加
+    waterCtx.globalCompositeOperation = "lighter";
+    for (var i = 0; i < drops.length; i++){
+      var q = drops[i];
+      var shrink = 1 - Math.min(0.26, q.life / 520);
+      var R = q.r * FIELD * shrink;
+      var g = waterCtx.createRadialGradient(q.x, q.y, 0, q.x, q.y, R);
+      g.addColorStop(0, "rgba(255,255,255,1)");
+      g.addColorStop(CORE, "rgba(255,255,255,0.97)");
+      g.addColorStop(0.80, "rgba(255,255,255,0.46)");
+      g.addColorStop(0.93, "rgba(255,255,255,0.14)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      waterCtx.fillStyle = g;
+      waterCtx.beginPath(); waterCtx.arc(q.x, q.y, R, 0, 7); waterCtx.fill();
+    }
 
-  // 1) 每颗水滴的势场，lighter 叠加 → 融合
-  waterCtx.globalCompositeOperation = "lighter";
-  for (const q of drops){
-    const shrink = 1 - Math.min(0.26, q.life / 520);
-    const R = q.r * FIELD * shrink;
-    const g = waterCtx.createRadialGradient(q.x, q.y, 0, q.x, q.y, R);
-    g.addColorStop(0, "rgba(255,255,255,1)");
-    g.addColorStop(CORE, "rgba(255,255,255,0.97)");
-    g.addColorStop(0.80, "rgba(255,255,255,0.46)");
-    g.addColorStop(0.93, "rgba(255,255,255,0.14)");
-    g.addColorStop(1, "rgba(255,255,255,0)");
-    waterCtx.fillStyle = g;
-    waterCtx.beginPath(); waterCtx.arc(q.x, q.y, R, 0, 7); waterCtx.fill();
-  }
+    // 2) 水体渐变只填在形状里
+    waterCtx.globalCompositeOperation = "source-in";
+    var gg = waterCtx.createLinearGradient(0, 0, 0, H);
+    if (frozen){
+      gg.addColorStop(0.00, "#e8f7ff");
+      gg.addColorStop(0.30, "#b2dcf8");
+      gg.addColorStop(0.70, "#7fbde4");
+      gg.addColorStop(1.00, "#5ea3d2");
+    } else {
+      gg.addColorStop(0.00, "#b4e4f9");
+      gg.addColorStop(0.30, "#5ea3e0");
+      gg.addColorStop(0.70, "#3a7cbe");
+      gg.addColorStop(1.00, "#1e4f80");
+    }
+    waterCtx.fillStyle = gg;
+    waterCtx.fillRect(0, 0, W, H);
+    waterCtx.globalCompositeOperation = "source-over";
 
-  // 2) 只在水形内部填水体渐变
-  waterCtx.globalCompositeOperation = "source-in";
-  const gg = waterCtx.createLinearGradient(0, 0, 0, H);
-  if (frozen){
-    gg.addColorStop(0.00, "#e8f7ff");
-    gg.addColorStop(0.30, "#b2dcf8");
-    gg.addColorStop(0.70, "#7fbde4");
-    gg.addColorStop(1.00, "#5ea3d2");
-  } else {
-    gg.addColorStop(0.00, "#b4e4f9");
-    gg.addColorStop(0.30, "#5ea3e0");
-    gg.addColorStop(0.70, "#3a7cbe");
-    gg.addColorStop(1.00, "#1e4f80");
-  }
-  waterCtx.fillStyle = gg;
-  waterCtx.fillRect(0, 0, W, H);
-  waterCtx.globalCompositeOperation = "source-over";
+    // 3) 球形高光 + 底部厚度
+    waterCtx.globalCompositeOperation = "source-atop";
+    for (var j = 0; j < drops.length; j++){
+      var d = drops[j];
+      var hx = d.x - d.r * 0.30, hy = d.y - d.r * 0.38;
+      var hg = waterCtx.createRadialGradient(hx, hy, 0, hx, hy, d.r * 1.25);
+      hg.addColorStop(0, frozen ? "rgba(255,255,255,0.74)" : "rgba(245,253,255,0.82)");
+      hg.addColorStop(0.42, frozen ? "rgba(205,236,255,0.26)" : "rgba(200,232,254,0.18)");
+      hg.addColorStop(1, "rgba(255,255,255,0)");
+      waterCtx.fillStyle = hg;
+      waterCtx.beginPath(); waterCtx.arc(hx, hy, d.r * 1.25, 0, 7); waterCtx.fill();
+    }
+    waterCtx.fillStyle = frozen ? "rgba(120,185,225,0.20)" : "rgba(16,52,88,0.22)";
+    waterCtx.fillRect(0, 0, W, H);
+    waterCtx.globalCompositeOperation = "source-over";
 
-  // 3) 球形高光 + 底部厚度（限制在水形内）
-  waterCtx.globalCompositeOperation = "source-atop";
-  for (const q of drops){
-    const hx = q.x - q.r * 0.30, hy = q.y - q.r * 0.38;
-    const hg = waterCtx.createRadialGradient(hx, hy, 0, hx, hy, q.r * 1.25);
-    hg.addColorStop(0, frozen ? "rgba(255,255,255,0.74)" : "rgba(245,253,255,0.82)");
-    hg.addColorStop(0.42, frozen ? "rgba(205,236,255,0.26)" : "rgba(200,232,254,0.18)");
-    hg.addColorStop(1, "rgba(255,255,255,0)");
-    waterCtx.fillStyle = hg;
-    waterCtx.beginPath(); waterCtx.arc(hx, hy, q.r * 1.25, 0, 7); waterCtx.fill();
-  }
-  waterCtx.fillStyle = frozen ? "rgba(120,185,225,0.20)" : "rgba(16,52,88,0.22)";
-  waterCtx.fillRect(0, 0, W, H);
-  waterCtx.globalCompositeOperation = "source-over";
-
-  // 4) 合成主画布
-  ctx.drawImage(waterCv, 0, 0);
-
-  // 5) 冻结时外发光
-  if (frozen){
+    // 4) 合成 + bloom
+    ctx.drawImage(waterCv, 0, 0);
+    bloomCtx.clearRect(0, 0, bloomCv.width, bloomCv.height);
+    bloomCtx.filter = "blur(2px)";
+    bloomCtx.drawImage(waterCv, 0, 0, bloomCv.width, bloomCv.height);
+    bloomCtx.filter = "none";
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.22;
-    ctx.filter = "blur(9px)";
-    ctx.drawImage(waterCv, 0, 0);
-    ctx.filter = "none";
+    ctx.globalAlpha = frozen ? 0.34 : 0.22;
+    ctx.drawImage(bloomCv, 0, 0, W, H);
     ctx.restore();
   }
-
+  drawWetSpots();
   drawSplashes();
 }
 
+// ---------------- 绘制：角色 ----------------
 function drawShadow(){
-  // 找到角色脚下的地面
-  let gy = null;
-  for (const s of allSolids()){
+  var gy = null;
+  for (var i = 0; i < STATIC_SOLIDS.length; i++){
+    var s = STATIC_SOLIDS[i];
     if (player.x + player.w > s.x && player.x < s.x + s.w && s.y >= player.y + player.h - 2){
       if (gy === null || s.y < gy) gy = s.y;
     }
   }
+  for (var j = 0; j < solids.length; j++){
+    var b = solids[j];
+    if (player.x + player.w > b.x && player.x < b.x + b.w && b.y >= player.y + player.h - 2){
+      if (gy === null || b.y < gy) gy = b.y;
+    }
+  }
   if (gy === null) return;
-  const dist = Math.max(0, Math.min(1, (gy - (player.y + player.h)) / 160));
-  const a = 0.38 * (1 - dist);
-  const rw = 18 * (1 - dist * 0.45);
+  var dist = Math.max(0, Math.min(1, (gy - (player.y + player.h)) / 160));
+  var a = 0.38 * (1 - dist);
+  var rw = 18 * (1 - dist * 0.45);
   ctx.fillStyle = "rgba(0,0,0," + a + ")";
   ctx.beginPath();
   ctx.ellipse(player.x + player.w/2, gy - 1, rw, rw * 0.4, 0, 0, 7);
@@ -608,81 +799,68 @@ function drawShadow(){
 }
 
 function drawPlayer(){
-  const sq = player.squash;
-  const w = player.w * (1 + sq * 0.25);
-  const h = player.h * (1 - sq * 0.25);
-  const x = Math.round(player.x + (player.w - w) / 2);
-  const y = Math.round(player.y + (player.h - h));
+  var sq = player.squash;
+  var w = player.w * (1 + sq * 0.25);
+  var h = player.h * (1 - sq * 0.25);
+  var x = Math.round(player.x + (player.w - w) / 2);
+  var y = Math.round(player.y + (player.h - h));
 
-  // 身体渐变
-  const g = ctx.createLinearGradient(x, y, x + w, y + h);
+  var g = ctx.createLinearGradient(x, y, x + w, y + h);
   g.addColorStop(0, "#7fa4bc");
   g.addColorStop(0.5, "#5b7f97");
   g.addColorStop(1, "#3d5a6c");
   ctx.fillStyle = g;
   ctx.beginPath(); ctx.roundRect(x, y, w, h, 4); ctx.fill();
 
-  // 顶部边缘光
   ctx.fillStyle = "rgba(190,225,245,0.55)";
   ctx.beginPath(); ctx.roundRect(x + 1, y + 1, w - 2, 3, 1.5); ctx.fill();
 
-  // 墨镜
-  const eyeY = y + 11;
+  var eyeY = y + 11;
   ctx.fillStyle = "#0e1317";
-  ctx.beginPath();
-  ctx.roundRect(x + 3, eyeY, 8, 8.5, 2.2); ctx.fill();
-  ctx.beginPath();
-  ctx.roundRect(x + w - 11, eyeY, 8, 8.5, 2.2); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(x + 3, eyeY, 8, 8.5, 2.2); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(x + w - 11, eyeY, 8, 8.5, 2.2); ctx.fill();
   ctx.fillRect(x + 3, eyeY + 3.4, w - 6, 2.6);
-  // 镜片反光
   ctx.fillStyle = "rgba(160,210,240,0.9)";
   ctx.fillRect(x + 4.5, eyeY + 1.2, 2.8, 2.2);
   ctx.fillRect(x + w - 9.5, eyeY + 1.2, 2.8, 2.2);
 
-  // 手（走动/跳跃摆动）
-  const swing = player.grounded ? Math.sin(player.walkT) * 3 : -3;
+  var swing = player.grounded ? Math.sin(player.walkT) * 3 : -3;
   ctx.fillStyle = "#4b6c80";
   ctx.beginPath(); ctx.roundRect(x - 5, y + 17 + swing, 5.5, 11, 2.6); ctx.fill();
   ctx.beginPath(); ctx.roundRect(x + w - 0.5, y + 17 - swing, 5.5, 11, 2.6); ctx.fill();
 
-  // 脚
   if (player.grounded){
     ctx.fillStyle = "#334c5b";
     ctx.beginPath(); ctx.roundRect(x + 1.5, y + h - 5, 8, 5, 2); ctx.fill();
     ctx.beginPath(); ctx.roundRect(x + w - 9.5, y + h - 5, 8, 5, 2); ctx.fill();
   }
 
-  // 待机呼吸光
   if (!player.grounded){
-    const pulse = 0.35 + 0.15 * Math.sin(tick * 0.3);
+    var pulse = 0.35 + 0.15 * Math.sin(tick * 0.3);
     ctx.strokeStyle = "rgba(150,215,255," + pulse + ")";
     ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.roundRect(x - 1, y - 1, w + 2, h + 2, 5); ctx.stroke();
   }
 }
 
+// ---------------- 绘制：后处理 / HUD ----------------
 function drawFrozenOverlay(){
-  if (frozen){
-    // 画面青调 + 霜边
-    ctx.globalAlpha = 0.045 + freezeFlash * 0.10;
-    ctx.fillStyle = "#a8e4ff"; ctx.fillRect(0, 0, W, H);
-    ctx.globalAlpha = 1;
-
-    const v = ctx.createRadialGradient(W/2, H/2, H*0.30, W/2, H/2, H*0.85);
-    v.addColorStop(0, "rgba(150,230,255,0)");
-    v.addColorStop(1, "rgba(120,200,255," + (0.10 + freezeFlash * 0.14) + ")");
-    ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
-
-    // 霜纹（扫描线感）
-    ctx.globalAlpha = 0.05 + freezeFlash * 0.05;
-    ctx.fillStyle = "#dff3ff";
-    for (let y = (tick * 2) % 8; y < H; y += 8) ctx.fillRect(0, y, W, 1);
-    ctx.globalAlpha = 1;
-  }
+  if (!frozen) return;
+  ctx.globalAlpha = 0.045 + freezeFlash * 0.10;
+  ctx.fillStyle = "#a8e4ff"; ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = 1;
+  var v = ctx.createRadialGradient(W/2, H/2, H*0.30, W/2, H/2, H*0.85);
+  v.addColorStop(0, "rgba(150,230,255,0)");
+  v.addColorStop(1, "rgba(120,200,255," + (0.10 + freezeFlash * 0.14) + ")");
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = 0.05 + freezeFlash * 0.05;
+  ctx.fillStyle = "#dff3ff";
+  for (var y = (tick * 2) % 8; y < H; y += 8) ctx.fillRect(0, y, W, 1);
+  ctx.globalAlpha = 1;
 }
 
 function drawVignette(){
-  const v = ctx.createRadialGradient(W/2, H/2, H*0.32, W/2, H/2, H*0.92);
+  var v = ctx.createRadialGradient(W/2, H/2, H*0.32, W/2, H/2, H*0.92);
   v.addColorStop(0, "rgba(0,0,0,0)");
   v.addColorStop(1, "rgba(0,0,0,0.38)");
   ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
@@ -696,25 +874,34 @@ function drawHUD(){
   ctx.strokeStyle = frozen ? "rgba(160,230,255,0.75)" : "rgba(120,145,165,0.45)";
   ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.roundRect(18, 16, 208, 34, 17); ctx.stroke();
-
-  // 指示灯
-  const lx = 40, ly = 33;
-  const lglow = ctx.createRadialGradient(lx, ly, 1, lx, ly, 12);
+  var lx = 40, ly = 33;
+  var lglow = ctx.createRadialGradient(lx, ly, 1, lx, ly, 12);
   if (frozen){ lglow.addColorStop(0, "rgba(140,235,255,0.95)"); lglow.addColorStop(1, "rgba(140,235,255,0)"); }
   else { lglow.addColorStop(0, "rgba(90,120,140,0.7)"); lglow.addColorStop(1, "rgba(90,120,140,0)"); }
   ctx.fillStyle = lglow; ctx.beginPath(); ctx.arc(lx, ly, 12, 0, 7); ctx.fill();
   ctx.fillStyle = frozen ? "#c8f0ff" : "#5a7382";
   ctx.beginPath(); ctx.arc(lx, ly, 5, 0, 7); ctx.fill();
-
   ctx.font = "bold 17px Consolas, monospace";
   ctx.fillStyle = frozen ? "#d8f4ff" : "#93a8b6";
   ctx.fillText(frozen ? "FROZEN" : "FLOWING", 60, 39);
   ctx.restore();
 
-  // 关卡名
-  ctx.font = "14px Consolas, monospace";
-  ctx.fillStyle = "rgba(150,172,188,0.85)";
-  ctx.fillText(level.name, 22, H - 18);
+  // 右上：关卡进度
+  ctx.textAlign = "right";
+  ctx.font = "bold 20px Consolas, monospace";
+  ctx.fillStyle = "rgba(190,215,232,0.9)";
+  ctx.fillText((levelIndex + 1) + " / " + LEVELS.length, W - 24, 40);
+  ctx.font = "13px Consolas, monospace";
+  ctx.fillStyle = "rgba(130,152,168,0.7)";
+  ctx.fillText(level.subtitle || "", W - 24, 60);
+  ctx.textAlign = "left";
+
+  // 左下：关卡名（触屏模式让位给按钮）
+  if (mode !== "touch"){
+    ctx.font = "14px Consolas, monospace";
+    ctx.fillStyle = "rgba(150,172,188,0.85)";
+    ctx.fillText(level.name, 22, H - 18);
+  }
 
   // 提示
   if (tick < 340 && level.hint){
@@ -722,26 +909,33 @@ function drawHUD(){
     ctx.font = "16px Consolas, monospace";
     ctx.textAlign = "center";
     ctx.fillStyle = "rgba(215,236,248,0.95)";
-    ctx.fillText(level.hint, W/2, 92);
+    ctx.fillText(level.hint, W/2, 100);
     ctx.textAlign = "left";
     ctx.globalAlpha = 1;
   }
 
-  ctx.font = "13px Consolas, monospace";
-  ctx.fillStyle = "rgba(140,160,175,0.55)";
-  ctx.textAlign = "right";
-  ctx.fillText("A/D 移动    空格 跳    SHIFT 冻结/解除    R 重来", W - 22, H - 18);
-  ctx.textAlign = "left";
+  if (showFps) {
+    ctx.font = "13px Consolas, monospace";
+    ctx.fillStyle = "rgba(120,220,160,0.85)";
+    ctx.fillText("FPS " + fps.toFixed(0) + "  drops " + drops.length + "  solids " + solids.length, 22, 74);
+  }
 
+  // 结算
   if (state === "win"){
     ctx.fillStyle = "rgba(0,0,0,0.66)"; ctx.fillRect(0, 0, W, H);
     ctx.textAlign = "center";
-    const gg = ctx.createLinearGradient(W/2, H/2 - 40, W/2, H/2 + 10);
-    gg.addColorStop(0, "#ffffff"); gg.addColorStop(1, "#8fd8ff");
-    ctx.fillStyle = gg; ctx.font = "bold 44px Consolas, monospace";
-    ctx.fillText("过关", W/2, H/2 - 6);
-    ctx.font = "16px Consolas, monospace"; ctx.fillStyle = "#b6d4e6";
-    ctx.fillText("按 ENTER 进入下一关", W/2, H/2 + 34);
+    var last = levelIndex === LEVELS.length - 1;
+    var gg2 = ctx.createLinearGradient(W/2, H/2 - 60, W/2, H/2 + 10);
+    gg2.addColorStop(0, "#ffffff"); gg2.addColorStop(1, "#8fd8ff");
+    ctx.fillStyle = gg2;
+    ctx.font = "bold " + (last ? 46 : 44) + "px Consolas, monospace";
+    ctx.fillText(last ? "全部通关" : "过关", W/2, H/2 - 18);
+    ctx.font = "16px Consolas, monospace";
+    ctx.fillStyle = "#b6d4e6";
+    ctx.fillText(last ? "PAUSE · 感谢试玩" : ("第 " + (levelIndex + 1) + " / " + LEVELS.length + " 关"), W/2, H/2 + 22);
+    ctx.fillStyle = "rgba(150,180,200,0.75)";
+    ctx.font = "14px Consolas, monospace";
+    ctx.fillText(mode === "touch" ? "即将进入下一关…" : "按 ENTER 立即继续", W/2, H/2 + 54);
     ctx.textAlign = "left";
   }
 }
@@ -749,16 +943,13 @@ function drawHUD(){
 function draw(){
   ctx.save();
   if (shake > 0.15) ctx.translate((Math.random()-.5) * shake, (Math.random()-.5) * shake);
-
   ctx.drawImage(bgCanvas, 0, 0);
   drawEmitters();
   drawFlag();
   drawWater();
   drawShadow();
   drawPlayer();
-
   ctx.restore();
-
   drawFrozenOverlay();
   drawVignette();
   drawHUD();
@@ -766,28 +957,59 @@ function draw(){
 
 // ---------------- 关卡控制 ----------------
 function restartLevel(){ parseLevel(levelIndex); rebuildStatic(); }
-function nextLevel(){ levelIndex = (levelIndex + 1) % LEVELS.length; parseLevel(levelIndex); rebuildStatic(); }
+function nextLevel(){
+  if (winTimer > 0 && state === "win" && levelIndex === LEVELS.length - 1){
+    levelIndex = 0;
+  } else {
+    levelIndex = (levelIndex + 1) % LEVELS.length;
+  }
+  parseLevel(levelIndex); rebuildStatic();
+}
 
 // ---------------- 主循环 ----------------
-let acc = 0, last = performance.now();
-const STEP = 1000 / 60;
+var accT = 0, lastT = 0, fps = 60;
+var STEP = 1000 / 60;
 function loop(now){
-  let dt = now - last; last = now;
+  if (!lastT) lastT = now;
+  var dt = now - lastT;
+  lastT = now;
   if (dt > 200) dt = 200;
-  acc += dt;
-  let guard = 0;
-  while (acc >= STEP && guard++ < 5){ update(); acc -= STEP; }
+  fps = fps * 0.92 + (1000 / Math.max(dt, 1)) * 0.08;
+  accT += dt;
+  var guard = 0;
+  while (accT >= STEP && guard++ < 5){ update(); accT -= STEP; }
   draw();
   requestAnimationFrame(loop);
 }
 
+// ---------------- 启动 ----------------
 parseLevel(0);
 rebuildStatic();
 requestAnimationFrame(loop);
 
-window.__game = { player, get drops(){ return drops; }, get solids(){ return solids; },
-  get frozen(){ return frozen; }, get tick(){ return tick; }, LEVELS,
-  goto(i){ levelIndex = i; parseLevel(i); rebuildStatic(); }, toggle: togglePause };
+// 记住上次选择：触屏设备直接进触屏模式
+(function(){
+  var saved = null;
+  try { saved = localStorage.getItem("pause-mode"); } catch(e){}
+  var isTouch = ("ontouchstart" in window) && navigator.maxTouchPoints > 0;
+  if (saved === "pc" || saved === "touch"){ setMode(saved); }
+  else if (isTouch){ /* 让玩家自己选，但默认把菜单按钮顺序倾向触屏 */ }
+})();
+
+window.__game = {
+  player: player,
+  get drops(){ return drops; },
+  get solids(){ return solids; },
+  get frozen(){ return frozen; },
+  get tick(){ return tick; },
+  get levelIndex(){ return levelIndex; },
+  get mode(){ return mode; },
+  LEVELS: LEVELS,
+  setMode: setMode,
+  goto: function(i){ levelIndex = i; parseLevel(i); rebuildStatic(); },
+  toggle: togglePause,
+  input: input
+};
 </script>
 </body>
 </html>
