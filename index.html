@@ -50,10 +50,11 @@
   .btn.hit{background:rgba(120,215,255,.42);border-color:#bfeaff;transform:scale(.94);}
   .btn svg{width:52%;height:52%;fill:none;stroke:currentColor;stroke-width:2.4;
     stroke-linecap:round;stroke-linejoin:round;}
-  #btnLeft {left:3%;  bottom:4%;  width:calc(var(--u) * 13);height:calc(var(--u) * 13);}
-  #btnRight{left:19%; bottom:4%;  width:calc(var(--u) * 13);height:calc(var(--u) * 13);}
-  #btnJump {left:11%; bottom:29%; width:calc(var(--u) * 13);height:calc(var(--u) * 13);}
-  #btnFreeze{right:4%; bottom:6%;  width:calc(var(--u) * 18);height:calc(var(--u) * 18);}
+  #btnLeft {left:calc(var(--u) * 4);  bottom:calc(var(--u) * 3); width:calc(var(--u) * 12);height:calc(var(--u) * 12);}
+  #btnRight{left:calc(var(--u) * 18); bottom:calc(var(--u) * 3); width:calc(var(--u) * 12);height:calc(var(--u) * 12);}
+  /* 右手区：跳跃在下、冻结在上，右对齐，一起用右拇指 */
+  #btnJump {right:calc(var(--u) * 4); bottom:calc(var(--u) * 2);  width:calc(var(--u) * 11);height:calc(var(--u) * 11);}
+  #btnFreeze{right:calc(var(--u) * 4); bottom:calc(var(--u) * 14); width:calc(var(--u) * 13);height:calc(var(--u) * 13);}
   #btnFreeze .lbl{font-size:calc(var(--u) * 2.2);letter-spacing:.04em;line-height:1;}
   #btnFreeze.on{border-color:#bfeaff;background:rgba(120,215,255,.34);}
   #keyhint{position:absolute;left:0;right:0;bottom:calc(var(--u) * 1.2);text-align:center;
@@ -85,7 +86,7 @@
         <p class="sub">冻住水流，踩着水滴往上跳</p>
         <div class="pick">
           <button data-mode="pc"><span class="ico">⌨</span><span>键盘</span><span class="tag">A / D · 空格 · Shift</span></button>
-          <button data-mode="touch"><span class="ico">👆</span><span>触屏</span><span class="tag">左右 · 跳 · 冻结</span></button>
+          <button data-mode="touch"><span class="ico">👆</span><span>触屏</span><span class="tag">左边移动 · 右边跳 / 冻结</span></button>
         </div>
         <p class="tip">随时按 M 可以重新选择操作方式</p>
       </div>

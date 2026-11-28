@@ -75,9 +75,9 @@ The whole game is **39 KB** in a single HTML file: no npm, no bundler, no extern
 | Choice | Controls |
 |---|---|
 | ⌨ **Keyboard** | A/D move, Space jump, Shift freeze |
-| 👆 **Touch** | Bottom-left `←` `→` plus `↑` to jump, big **freeze** button bottom-right |
+| 👆 **Touch** | Bottom-left `←` `→` to move; bottom-right `↑` to jump, with the big **freeze** button above it |
 
-The touch buttons handle **multiple pointers**, so you can hold a direction and tap freeze at the same time. Portrait phones get a "rotate your device" hint, since a 16:9 side-scroller is tiny in portrait.
+Left thumb steers, right thumb jumps and freezes. The buttons handle **multiple pointers**, so you can hold a direction and tap freeze at the same time. Portrait phones get a "rotate your device" hint, since a 16:9 side-scroller is tiny in portrait.
 
 ---
 
